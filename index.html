@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LKPD Variabel Acak</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&amp;family=Fredoka:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        .coin {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            position: relative;
+            transform-style: preserve-3d;
+            animation: flip 0.8s ease-in-out;
+        }
+        
+        @keyframes flip {
+            0% { transform: rotateY(0deg) scale(1); }
+            50% { transform: rotateY(900deg) scale(1.1); }
+            100% { transform: rotateY(1800deg) scale(1); }
+        }
+        
+        .dice {
+            width: 80px;
+            height: 80px;
+            animation: roll 0.8s ease-in-out;
+        }
+        
+        @keyframes roll {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(90deg) scale(1.1); }
+            50% { transform: rotate(180deg) scale(0.9); }
+            75% { transform: rotate(270deg) scale(1.1); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.4s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .result-badge {
+            transition: all 0.3s ease;
+        }
+        
+        .result-badge:hover {
+            transform: scale(1.05);
+        }
+
+        .save-indicator {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-size: 0.875rem;
+            font-weight: 600;
+            z-index: 1000;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media print {
+            body {
+                background: white !important;
+            }
+            
+            .no-print {
+                display: none !important;
+            }
+            
+            .save-indicator {
+                display: none !important;
+            }
+            
+            #app > div {
+                padding: 1rem !important;
+            }
+            
+            button:not(.no-print) {
+                pointer-events: none;
+                opacity: 0.7;
+            }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto"></div>
+  <script>
+        const defaultConfig = {
+            worksheet_title: "LEMBAR KERJA PESERTA DIDIK (LKPD)",
+            teacher_name: "Khairunnisa S.Pd",
+            class_info: "XII",
+            subject_name: "Matematika",
+            topic_name: "Variabel Acak",
+            background_color: "#fef3c7",
+            card_color: "#ffffff",
+            primary_color: "#f59e0b",
+            text_color: "#78350f",
+            accent_color: "#ea580c",
+            font_family: "Quicksand",
+            font_size: 16
+        };
+
+        let studentAnswers = {};
+        let coinResults = [];
+        let diceResults = [];
+        let isExperimenting = false;
+
+        async function onConfigChange(config) {
+            const baseSize = config.font_size || defaultConfig.font_size;
+            const customFont = config.font_family || defaultConfig.font_family;
+            const baseFontStack = 'system-ui, sans-serif';
+            
+            document.body.style.background = config.background_color || defaultConfig.background_color;
+            document.body.style.color = config.text_color || defaultConfig.text_color;
+            document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            document.body.style.fontSize = `${baseSize}px`;
+            
+            renderApp();
+        }
+
+        function renderApp() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const app = document.getElementById('app');
+            
+            app.innerHTML = `
+                <div style="background: ${config.background_color || defaultConfig.background_color}; min-height: 100%; padding: 2rem;">
+                    <div style="max-width: 1000px; margin: 0 auto;">
+                        
+                        <!-- Header Card -->
+                        <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2.5rem; margin-bottom: 2rem; box-shadow: 0 8px 16px rgba(0,0,0,0.1); border: 3px solid ${config.primary_color || defaultConfig.primary_color}; position: relative;">
+                            <button onclick="printToPDF()" 
+                                    class="no-print"
+                                    style="position: absolute; 
+                                           top: 1.5rem; 
+                                           right: 1.5rem; 
+                                           background: ${config.accent_color || defaultConfig.accent_color}; 
+                                           color: white; 
+                                           padding: 0.75rem 1.5rem; 
+                                           border: none; 
+                                           border-radius: 12px; 
+                                           font-weight: 600; 
+                                           cursor: pointer;
+                                           font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                           box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+                                           transition: transform 0.2s;
+                                           display: flex;
+                                           align-items: center;
+                                           gap: 0.5rem;">
+                                📄 Cetak PDF
+                            </button>
+                            <div style="text-align: center;">
+                                <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 3}px; margin-bottom: 1rem;">🎲</div>
+                                <h1 style="font-size: ${(config.font_size || defaultConfig.font_size) * 2}px; font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 0.5rem; font-family: 'Fredoka', ${config.font_family || defaultConfig.font_family}, sans-serif;">
+                                    ${config.worksheet_title || defaultConfig.worksheet_title}
+                                </h1>
+                                <p style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px; font-weight: 600; color: ${config.accent_color || defaultConfig.accent_color}; margin-bottom: 1rem;">
+                                    ${config.teacher_name || defaultConfig.teacher_name}
+                                </p>
+                                <div style="height: 3px; width: 100px; background: ${config.accent_color || defaultConfig.accent_color}; margin: 1rem auto; border-radius: 9999px;"></div>
+                                <div style="color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px; line-height: 1.8;">
+                                    <p><strong>Kelas:</strong> ${config.class_info || defaultConfig.class_info}</p>
+                                    <p><strong>Mata Pelajaran:</strong> ${config.subject_name || defaultConfig.subject_name}</p>
+                                    <p><strong>Materi:</strong> ${config.topic_name || defaultConfig.topic_name}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Petunjuk Umum -->
+                        <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-left: 6px solid ${config.accent_color || defaultConfig.accent_color};">
+                            <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; font-family: 'Fredoka', sans-serif;">
+                                📌 Petunjuk Umum
+                            </h2>
+                            <ol style="padding-left: 1.5rem; line-height: 2; font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;">
+                                <li>Bacalah setiap instruksi dengan teliti</li>
+                                <li>Lakukan percobaan sesuai petunjuk</li>
+                                <li>Amati dan catat hasil percobaan dengan cermat</li>
+                                <li>Jawab pertanyaan berdasarkan pengamatan Anda</li>
+                                <li>Diskusikan dengan teman jika perlu</li>
+                                <li>Semua jawaban akan tersimpan otomatis</li>
+                            </ol>
+                        </div>
+
+                        <!-- Tujuan Pembelajaran -->
+                        <div style="background: linear-gradient(135deg, ${config.primary_color || defaultConfig.primary_color}, ${config.accent_color || defaultConfig.accent_color}); border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08); color: white;">
+                            <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin-bottom: 1rem; font-family: 'Fredoka', sans-serif;">
+                                🎯 Tujuan Pembelajaran
+                            </h2>
+                            <p style="margin-bottom: 1rem; font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;">Melalui LKPD ini, Anda akan:</p>
+                            <ul style="list-style-type: none; padding-left: 0; line-height: 2;">
+                                <li style="padding-left: 2rem; position: relative; margin: 0.75rem 0;">
+                                    <span style="position: absolute; left: 0; font-size: ${(config.font_size || defaultConfig.font_size) * 1.25}px;">✨</span>
+                                    Menemukan konsep percobaan acak melalui eksperimen
+                                </li>
+                                <li style="padding-left: 2rem; position: relative; margin: 0.75rem 0;">
+                                    <span style="position: absolute; left: 0; font-size: ${(config.font_size || defaultConfig.font_size) * 1.25}px;">✨</span>
+                                    Mendefinisikan variabel acak dengan kata-kata sendiri
+                                </li>
+                                <li style="padding-left: 2rem; position: relative; margin: 0.75rem 0;">
+                                    <span style="position: absolute; left: 0; font-size: ${(config.font_size || defaultConfig.font_size) * 1.25}px;">✨</span>
+                                    Membedakan variabel acak diskrit dan kontinu
+                                </li>
+                                <li style="padding-left: 2rem; position: relative; margin: 0.75rem 0;">
+                                    <span style="position: absolute; left: 0; font-size: ${(config.font_size || defaultConfig.font_size) * 1.25}px;">✨</span>
+                                    Mengaplikasikan konsep dalam kehidupan sehari-hari
+                                </li>
+                            </ul>
+                        </div>
+
+                        ${renderActivity1(config)}
+                        ${renderActivity2(config)}
+                        ${renderActivity3(config)}
+                        ${renderActivity4(config)}
+                        ${renderActivity5(config)}
+                        
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivity1(config) {
+            return `
+                <!-- KEGIATAN 1: EKSPLORASI -->
+                <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                    <div style="background: ${config.primary_color || defaultConfig.primary_color}; color: white; padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                        <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin: 0; font-family: 'Fredoka', sans-serif;">
+                            🔬 KEGIATAN 1: Mari Bereksperimen!
+                        </h2>
+                    </div>
+
+                    <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px;">
+                            A. Percobaan Pelemparan Koin
+                        </h3>
+                        <p style="margin-bottom: 1rem; line-height: 1.6;">
+                            <strong>Instruksi:</strong> Lakukan pelemparan koin minimal <strong>10 kali</strong>. Amati apa yang terjadi!
+                        </p>
+
+                        <div style="text-align: center; padding: 2rem; background: white; border-radius: 12px; margin-bottom: 1.5rem;">
+                            <div id="coin-display" style="display: flex; justify-content: center; align-items: center; min-height: 120px; margin-bottom: 1.5rem;">
+                                <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 5}px;">🪙</div>
+                            </div>
+                            <button onclick="flipCoin()" 
+                                    id="flip-btn"
+                                    style="background: ${config.primary_color || defaultConfig.primary_color}; 
+                                           color: white; 
+                                           padding: 1rem 3rem; 
+                                           border: none; 
+                                           border-radius: 50px; 
+                                           font-weight: 700; 
+                                           cursor: pointer;
+                                           font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px;
+                                           box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+                                           transition: transform 0.2s;">
+                                🪙 Lempar Koin
+                            </button>
+                            <p style="margin-top: 1rem; font-weight: 600; color: ${config.text_color || defaultConfig.text_color};">
+                                Total Lemparan: <span style="color: ${config.primary_color || defaultConfig.primary_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px;">${coinResults.length}</span>
+                            </p>
+                        </div>
+
+                        ${coinResults.length > 0 ? `
+                            <div style="background: white; padding: 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                                <h4 style="font-weight: 600; margin-bottom: 1rem; color: ${config.primary_color || defaultConfig.primary_color};">
+                                    📊 Hasil Percobaan:
+                                </h4>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+                                    ${coinResults.map((result, idx) => `
+                                        <span class="result-badge" style="background: ${result === 'Angka' ? config.accent_color || defaultConfig.accent_color : config.primary_color || defaultConfig.primary_color}; 
+                                                    color: white; 
+                                                    padding: 0.5rem 1rem; 
+                                                    border-radius: 8px;
+                                                    font-weight: 600;
+                                                    font-size: ${(config.font_size || defaultConfig.font_size) * 0.8125}px;">
+                                            #${idx + 1}: ${result === 'Angka' ? '🔢' : '���️'} ${result}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                    <div style="background: ${config.accent_color || defaultConfig.accent_color}; color: white; padding: 1rem; border-radius: 8px; text-align: center;">
+                                        <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 2}px; font-weight: 700;">${coinResults.filter(r => r === 'Angka').length}</div>
+                                        <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 0.875}px;">Angka</div>
+                                    </div>
+                                    <div style="background: ${config.primary_color || defaultConfig.primary_color}; color: white; padding: 1rem; border-radius: 8px; text-align: center;">
+                                        <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 2}px; font-weight: 700;">${coinResults.filter(r => r === 'Gambar').length}</div>
+                                        <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 0.875}px;">Gambar</div>
+                                    </div>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px;">
+                            B. Percobaan Pelemparan Dadu
+                        </h3>
+                        <p style="margin-bottom: 1rem; line-height: 1.6;">
+                            <strong>Instruksi:</strong> Lakukan pelemparan dadu minimal <strong>10 kali</strong>. Amati angka yang muncul!
+                        </p>
+
+                        <div style="text-align: center; padding: 2rem; background: white; border-radius: 12px; margin-bottom: 1.5rem;">
+                            <div id="dice-display" style="display: flex; justify-content: center; align-items: center; min-height: 120px; margin-bottom: 1.5rem;">
+                                <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 5}px;">🎲</div>
+                            </div>
+                            <button onclick="rollDice()" 
+                                    id="dice-btn"
+                                    style="background: ${config.accent_color || defaultConfig.accent_color}; 
+                                           color: white; 
+                                           padding: 1rem 3rem; 
+                                           border: none; 
+                                           border-radius: 50px; 
+                                           font-weight: 700; 
+                                           cursor: pointer;
+                                           font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px;
+                                           box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+                                           transition: transform 0.2s;">
+                                🎲 Lempar Dadu
+                            </button>
+                            <p style="margin-top: 1rem; font-weight: 600; color: ${config.text_color || defaultConfig.text_color};">
+                                Total Lemparan: <span style="color: ${config.accent_color || defaultConfig.accent_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px;">${diceResults.length}</span>
+                            </p>
+                        </div>
+
+                        ${diceResults.length > 0 ? `
+                            <div style="background: white; padding: 1.5rem; border-radius: 12px;">
+                                <h4 style="font-weight: 600; margin-bottom: 1rem; color: ${config.accent_color || defaultConfig.accent_color};">
+                                    📊 Hasil Percobaan:
+                                </h4>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+                                    ${diceResults.map((result, idx) => `
+                                        <span class="result-badge" style="background: ${config.accent_color || defaultConfig.accent_color}; 
+                                                    color: white; 
+                                                    padding: 0.5rem 1rem; 
+                                                    border-radius: 8px;
+                                                    font-weight: 600;
+                                                    font-size: ${(config.font_size || defaultConfig.font_size) * 0.8125}px;">
+                                            #${idx + 1}: ${getDiceEmoji(result)}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                                    ${[1,2,3,4,5,6].map(num => `
+                                        <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 0.75rem; border-radius: 8px; text-align: center;">
+                                            <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; color: ${config.accent_color || defaultConfig.accent_color};">${diceResults.filter(r => r === num).length}</div>
+                                            <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 0.75}px;">Angka ${num}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px dashed ${config.primary_color || defaultConfig.primary_color};">
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px;">
+                            💭 Pertanyaan Pengamatan:
+                        </h3>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color};">
+                                1. Apakah kamu bisa memastikan hasil apa yang akan muncul SEBELUM melempar koin atau dadu? Mengapa?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity1_q1', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Tuliskan pengamatanmu...">${studentAnswers['activity1_q1'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color};">
+                                2. Sebutkan SEMUA kemungkinan hasil yang bisa muncul saat:
+                                <br>a) Melempar koin
+                                <br>b) Melempar dadu
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity1_q2', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="a) Koin: ...\nb) Dadu: ...">${studentAnswers['activity1_q2'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color};">
+                                3. Jika kamu melempar koin 100 kali, apakah hasilnya pasti 50 Angka dan 50 Gambar? Jelaskan!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity1_q3', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Tuliskan penjelasanmu...">${studentAnswers['activity1_q3'] || ''}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivity2(config) {
+            return `
+                <!-- KEGIATAN 2: DEFINISI SENDIRI -->
+                <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                    <div style="background: ${config.primary_color || defaultConfig.primary_color}; color: white; padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                        <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin: 0; font-family: 'Fredoka', sans-serif;">
+                            💡 KEGIATAN 2: Temukan Konsepnya!
+                        </h2>
+                    </div>
+
+                    <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem;">
+                            🤔 Mari Berpikir Kritis!
+                        </h3>
+                        <p style="line-height: 1.8; margin-bottom: 1rem;">
+                            Berdasarkan percobaan yang telah kamu lakukan, sekarang waktunya kamu menemukan konsep dengan kata-katamu sendiri!
+                        </p>
+                    </div>
+
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px dashed ${config.primary_color || defaultConfig.primary_color};">
+                        
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                1. Menurut kamu, apa yang dimaksud dengan "PERCOBAAN ACAK"? 
+                                <br><span style="font-weight: 400; font-size: ${(config.font_size || defaultConfig.font_size) * 0.875}px; color: #666;">(Gunakan kata-katamu sendiri berdasarkan pengalaman eksperimen tadi)</span>
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity2_q1', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Percobaan acak adalah...">${studentAnswers['activity2_q1'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                2. Misalkan kita membuat aturan:
+                                <br>• Jika koin muncul ANGKA = 1 poin
+                                <br>• Jika koin muncul GAMBAR = 0 poin
+                                <br><br>Nilai poin ini (0 atau 1) disebut <strong>VARIABEL ACAK</strong>. Menurut kamu, apa yang dimaksud dengan variabel acak?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity2_q2', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Variabel acak adalah...">${studentAnswers['activity2_q2'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                3. Buatlah variabel acak untuk pelemparan dadu!
+                                <br><span style="font-weight: 400; font-size: ${(config.font_size || defaultConfig.font_size) * 0.875}px; color: #666;">Misalnya: X = banyaknya titik yang muncul pada dadu</span>
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity2_q3', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="X = ...">${studentAnswers['activity2_q3'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                4. Sebutkan nilai-nilai apa saja yang MUNGKIN untuk variabel X pada soal nomor 3!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity2_q4', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 80px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="X bisa bernilai: ...">${studentAnswers['activity2_q4'] || ''}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivity3(config) {
+            return `
+                <!-- KEGIATAN 3: DISKRIT VS KONTINU -->
+                <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                    <div style="background: ${config.primary_color || defaultConfig.primary_color}; color: white; padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                        <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin: 0; font-family: 'Fredoka', sans-serif;">
+                            🔢 KEGIATAN 3: Jenis-Jenis Variabel Acak
+                        </h2>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+                        <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; border: 3px solid ${config.primary_color || defaultConfig.primary_color};">
+                            <div style="text-align: center; font-size: ${(config.font_size || defaultConfig.font_size) * 2.5}px; margin-bottom: 0.5rem;">🎯</div>
+                            <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; text-align: center;">
+                                Tipe A
+                            </h3>
+                            <ul style="list-style: none; padding: 0; line-height: 2;">
+                                <li>• Jumlah siswa di kelas</li>
+                                <li>• Banyak koin yang muncul Angka</li>
+                                <li>• Mata dadu yang keluar</li>
+                                <li>• Jumlah mobil yang lewat</li>
+                            </ul>
+                        </div>
+
+                        <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; border: 3px solid ${config.accent_color || defaultConfig.accent_color};">
+                            <div style="text-align: center; font-size: ${(config.font_size || defaultConfig.font_size) * 2.5}px; margin-bottom: 0.5rem;">📏</div>
+                            <h3 style="font-weight: 700; color: ${config.accent_color || defaultConfig.accent_color}; margin-bottom: 1rem; text-align: center;">
+                                Tipe B
+                            </h3>
+                            <ul style="list-style: none; padding: 0; line-height: 2;">
+                                <li>• Tinggi badan siswa (cm)</li>
+                                <li>• Berat badan (kg)</li>
+                                <li>• Waktu tempuh (detik)</li>
+                                <li>• Suhu ruangan (°C)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px dashed ${config.primary_color || defaultConfig.primary_color};">
+                        
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                1. Perhatikan dua tipe variabel di atas. Apa PERBEDAAN utama antara Tipe A dan Tipe B?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity3_q1', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Perbedaannya adalah...">${studentAnswers['activity3_q1'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                2. Variabel acak dari pelemparan koin dan dadu termasuk Tipe A atau Tipe B? Mengapa?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity3_q2', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Termasuk Tipe ... karena...">${studentAnswers['activity3_q2'] || ''}</textarea>
+                        </div>
+
+                        <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                            <p style="font-weight: 600; margin-bottom: 0.5rem; color: ${config.primary_color || defaultConfig.primary_color};">
+                                💡 Tahukah kamu?
+                            </p>
+                            <p style="line-height: 1.6;">
+                                Dalam matematika, <strong>Tipe A</strong> disebut <strong>Variabel Acak DISKRIT</strong> dan <strong>Tipe B</strong> disebut <strong>Variabel Acak KONTINU</strong>.
+                            </p>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                3. Berdasarkan penjelasan di atas, buatlah definisi dengan kata-katamu sendiri:
+                                <br>a) Apa itu Variabel Acak Diskrit?
+                                <br>b) Apa itu Variabel Acak Kontinu?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity3_q3', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 140px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="a) Variabel Acak Diskrit adalah...\n\nb) Variabel Acak Kontinu adalah...">${studentAnswers['activity3_q3'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                4. Berikan 3 contoh BARU variabel acak diskrit dan 3 contoh BARU variabel acak kontinu dari kehidupan sehari-hari!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity3_q4', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 160px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="DISKRIT:\n1. ...\n2. ...\n3. ...\n\nKONTINU:\n1. ...\n2. ...\n3. ...">${studentAnswers['activity3_q4'] || ''}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivity4(config) {
+            return `
+                <!-- KEGIATAN 4: ANALISIS DATA -->
+                <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                    <div style="background: ${config.primary_color || defaultConfig.primary_color}; color: white; padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                        <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin: 0; font-family: 'Fredoka', sans-serif;">
+                            📊 KEGIATAN 4: Analisis Data Percobaan
+                        </h2>
+                    </div>
+
+                    <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem;">
+                            📈 Ringkasan Data Eksperimen
+                        </h3>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                            <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px solid ${config.primary_color || defaultConfig.primary_color};">
+                                <h4 style="font-weight: 600; margin-bottom: 1rem; color: ${config.primary_color || defaultConfig.primary_color};">🪙 Data Koin</h4>
+                                <div style="margin-bottom: 0.5rem;">Total: <strong>${coinResults.length} lemparan</strong></div>
+                                <div style="margin-bottom: 0.5rem;">Angka: <strong>${coinResults.filter(r => r === 'Angka').length}</strong> (${coinResults.length > 0 ? ((coinResults.filter(r => r === 'Angka').length / coinResults.length) * 100).toFixed(1) : 0}%)</div>
+                                <div>Gambar: <strong>${coinResults.filter(r => r === 'Gambar').length}</strong> (${coinResults.length > 0 ? ((coinResults.filter(r => r === 'Gambar').length / coinResults.length) * 100).toFixed(1) : 0}%)</div>
+                            </div>
+
+                            <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px solid ${config.accent_color || defaultConfig.accent_color};">
+                                <h4 style="font-weight: 600; margin-bottom: 1rem; color: ${config.accent_color || defaultConfig.accent_color};">🎲 Data Dadu</h4>
+                                <div style="margin-bottom: 0.5rem;">Total: <strong>${diceResults.length} lemparan</strong></div>
+                                ${[1,2,3,4,5,6].map(num => `
+                                    <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 0.8125}px;">
+                                        Angka ${num}: <strong>${diceResults.filter(r => r === num).length}</strong>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px dashed ${config.primary_color || defaultConfig.primary_color};">
+                        
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                1. Berdasarkan data percobaanmu, apakah frekuensi kemunculan Angka dan Gambar pada koin hampir sama? Apa yang bisa kamu simpulkan?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity4_q1', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Analisis data koin...">${studentAnswers['activity4_q1'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                2. Jika X adalah variabel acak yang menyatakan banyaknya muncul Angka dalam SATU kali pelemparan koin, buatlah tabel distribusi probabilitas untuk X!
+                                <br><span style="font-weight: 400; font-size: ${(config.font_size || defaultConfig.font_size) * 0.875}px; color: #666;">Petunjuk: X bisa bernilai 0 atau 1</span>
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity4_q2', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       font-family: monospace;
+                                       resize: vertical;"
+                                placeholder="X    | 0   | 1\nP(X) | ... | ...">${studentAnswers['activity4_q2'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                3. Jika Y adalah variabel acak yang menyatakan mata dadu yang muncul, buatlah tabel distribusi probabilitas untuk Y!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity4_q3', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       font-family: monospace;
+                                       resize: vertical;"
+                                placeholder="Y    | 1   | 2   | 3   | 4   | 5   | 6\nP(Y) | ... | ... | ... | ... | ... | ...">${studentAnswers['activity4_q3'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                4. Apa hubungan antara variabel acak dengan probabilitas? Jelaskan dengan kata-katamu sendiri!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity4_q4', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Hubungannya adalah...">${studentAnswers['activity4_q4'] || ''}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivity5(config) {
+            const answeredCount = Object.keys(studentAnswers).length;
+            const totalQuestions = 15;
+            const completionPercentage = (answeredCount / totalQuestions) * 100;
+
+            return `
+                <!-- KEGIATAN 5: KESIMPULAN -->
+                <div style="background: ${config.card_color || defaultConfig.card_color}; border-radius: 20px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                    <div style="background: linear-gradient(135deg, ${config.primary_color || defaultConfig.primary_color}, ${config.accent_color || defaultConfig.accent_color}); color: white; padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;">
+                        <h2 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin: 0; font-family: 'Fredoka', sans-serif;">
+                            ✅ KEGIATAN 5: Kesimpulan & Refleksi
+                        </h2>
+                    </div>
+
+                    <div style="background: ${config.background_color || defaultConfig.background_color}; padding: 2rem; border-radius: 12px; margin-bottom: 2rem; text-align: center;">
+                        <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 3}px; margin-bottom: 1rem;">🎉</div>
+                        <h3 style="font-weight: 700; color: ${config.primary_color || defaultConfig.primary_color}; margin-bottom: 1rem; font-size: ${(config.font_size || defaultConfig.font_size) * 1.25}px;">
+                            Progress Pengerjaan LKPD
+                        </h3>
+                        <div style="background: white; border-radius: 9999px; height: 20px; overflow: hidden; margin-bottom: 1rem;">
+                            <div style="background: linear-gradient(90deg, ${config.primary_color || defaultConfig.primary_color}, ${config.accent_color || defaultConfig.accent_color}); height: 100%; width: ${completionPercentage}%; transition: width 0.5s ease; border-radius: 9999px;"></div>
+                        </div>
+                        <p style="font-weight: 600; font-size: ${(config.font_size || defaultConfig.font_size) * 1.125}px; color: ${config.primary_color || defaultConfig.primary_color};">
+                            ${answeredCount} dari ${totalQuestions} pertanyaan terjawab (${completionPercentage.toFixed(0)}%)
+                        </p>
+                    </div>
+
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; border: 2px dashed ${config.primary_color || defaultConfig.primary_color};">
+                        
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                1. Tuliskan kesimpulan akhir tentang apa yang telah kamu pelajari mengenai VARIABEL ACAK!
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity5_q1', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 140px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Kesimpulan saya...">${studentAnswers['activity5_q1'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 2rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                2. Menurutmu, apa manfaat mempelajari variabel acak dalam kehidupan sehari-hari?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity5_q2', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 120px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Manfaatnya adalah...">${studentAnswers['activity5_q2'] || ''}</textarea>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: ${config.text_color || defaultConfig.text_color}; font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                3. Apa hal paling menarik yang kamu pelajari dari LKPD ini?
+                            </label>
+                            <textarea 
+                                onblur="saveAnswer('activity5_q3', this.value)"
+                                style="width: 100%; 
+                                       padding: 1rem; 
+                                       border: 2px solid ${config.primary_color || defaultConfig.primary_color}; 
+                                       border-radius: 12px; 
+                                       font-family: inherit;
+                                       min-height: 100px;
+                                       font-size: ${(config.font_size || defaultConfig.font_size) * 0.9375}px;
+                                       resize: vertical;"
+                                placeholder="Hal paling menarik adalah...">${studentAnswers['activity5_q3'] || ''}</textarea>
+                        </div>
+                    </div>
+
+                    ${completionPercentage === 100 ? `
+                        <div style="background: linear-gradient(135deg, ${config.primary_color || defaultConfig.primary_color}, ${config.accent_color || defaultConfig.accent_color}); color: white; padding: 2rem; border-radius: 12px; text-align: center; margin-top: 2rem;">
+                            <div style="font-size: ${(config.font_size || defaultConfig.font_size) * 4}px; margin-bottom: 1rem;">🎊</div>
+                            <h3 style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.5}px; font-weight: 700; margin-bottom: 0.5rem;">
+                                SELAMAT!
+                            </h3>
+                            <p style="font-size: ${(config.font_size || defaultConfig.font_size) * 1.0625}px;">
+                                Anda telah menyelesaikan semua kegiatan dalam LKPD ini!
+                            </p>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function getDiceEmoji(num) {
+            const emojis = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            return emojis[num - 1] || '🎲';
+        }
+
+        async function flipCoin() {
+            if (isExperimenting) return;
+            
+            isExperimenting = true;
+            const btn = document.getElementById('flip-btn');
+            const display = document.getElementById('coin-display');
+            
+            if (btn) btn.disabled = true;
+            
+            const result = Math.random() < 0.5 ? 'Angka' : 'Gambar';
+            const config = window.elementSdk?.config || defaultConfig;
+            
+            if (display) {
+                display.innerHTML = `
+                    <div class="coin" style="background: ${config.primary_color || defaultConfig.primary_color}; box-shadow: 0 8px 16px rgba(0,0,0,0.2);">
+                        <div style="width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: ${(config.font_size || defaultConfig.font_size) * 2.5}px; font-weight: 700;">
+                            ${result === 'Angka' ? '1' : 'G'}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            coinResults.push(result);
+            
+            await window.dataSdk.create({
+                activity_id: 'coin_experiment',
+                question_id: `coin_${Date.now()}`,
+                student_answer: result,
+                experiment_data: JSON.stringify({type: 'coin', result}),
+                timestamp: new Date().toISOString()
+            });
+            
+            if (btn) btn.disabled = false;
+            isExperimenting = false;
+            
+            showSaveIndicator('Hasil tersimpan!', config);
+            renderApp();
+        }
+
+        async function rollDice() {
+            if (isExperimenting) return;
+            
+            isExperimenting = true;
+            const btn = document.getElementById('dice-btn');
+            const display = document.getElementById('dice-display');
+            
+            if (btn) btn.disabled = true;
+            
+            const result = Math.floor(Math.random() * 6) + 1;
+            const config = window.elementSdk?.config || defaultConfig;
+            
+            if (display) {
+                display.innerHTML = `
+                    <div class="dice" style="background: ${config.accent_color || defaultConfig.accent_color}; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.2); display: flex; align-items: center; justify-content: center; color: white; font-size: ${(config.font_size || defaultConfig.font_size) * 3}px; font-weight: 700;">
+                        ${getDiceEmoji(result)}
+                    </div>
+                `;
+            }
+            
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            diceResults.push(result);
+            
+            await window.dataSdk.create({
+                activity_id: 'dice_experiment',
+                question_id: `dice_${Date.now()}`,
+                student_answer: String(result),
+                experiment_data: JSON.stringify({type: 'dice', result}),
+                timestamp: new Date().toISOString()
+            });
+            
+            if (btn) btn.disabled = false;
+            isExperimenting = false;
+            
+            showSaveIndicator('Hasil tersimpan!', config);
+            renderApp();
+        }
+
+        async function saveAnswer(questionId, answer) {
+            if (!answer || answer.trim() === '') return;
+            
+            const config = window.elementSdk?.config || defaultConfig;
+            const existingAnswer = Object.values(studentAnswers).find(a => a._questionId === questionId);
+            
+            studentAnswers[questionId] = answer.trim();
+            
+            const dataToSave = {
+                activity_id: questionId.split('_')[0],
+                question_id: questionId,
+                student_answer: answer.trim(),
+                experiment_data: '',
+                timestamp: new Date().toISOString()
+            };
+            
+            if (existingAnswer && existingAnswer._backendId) {
+                await window.dataSdk.update({
+                    ...dataToSave,
+                    __backendId: existingAnswer._backendId
+                });
+            } else {
+                const result = await window.dataSdk.create(dataToSave);
+                if (result.isOk) {
+                    showSaveIndicator('Jawaban tersimpan!', config);
+                }
+            }
+        }
+
+        function showSaveIndicator(message, config) {
+            const indicator = document.createElement('div');
+            indicator.className = 'save-indicator';
+            indicator.style.background = config.accent_color || defaultConfig.accent_color;
+            indicator.style.color = 'white';
+            indicator.textContent = `✓ ${message}`;
+            
+            document.body.appendChild(indicator);
+            
+            setTimeout(() => {
+                indicator.style.opacity = '0';
+                indicator.style.transform = 'translateY(20px)';
+                setTimeout(() => indicator.remove(), 300);
+            }, 2000);
+        }
+
+        function printToPDF() {
+            window.print();
+        }
+
+        const dataHandler = {
+            onDataChanged(data) {
+                coinResults = data
+                    .filter(d => d.activity_id === 'coin_experiment')
+                    .map(d => d.student_answer);
+                
+                diceResults = data
+                    .filter(d => d.activity_id === 'dice_experiment')
+                    .map(d => parseInt(d.student_answer));
+                
+                const answers = data.filter(d => 
+                    d.activity_id !== 'coin_experiment' && 
+                    d.activity_id !== 'dice_experiment'
+                );
+                
+                studentAnswers = {};
+                answers.forEach(answer => {
+                    studentAnswers[answer.question_id] = answer.student_answer;
+                    studentAnswers[answer.question_id]._backendId = answer.__backendId;
+                    studentAnswers[answer.question_id]._questionId = answer.question_id;
+                });
+                
+                renderApp();
+            }
+        };
+
+        async function initializeApp() {
+            if (window.dataSdk) {
+                const initResult = await window.dataSdk.init(dataHandler);
+                if (!initResult.isOk) {
+                    console.error('Failed to initialize Data SDK');
+                }
+            }
+
+            if (window.elementSdk) {
+                window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange,
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            {
+                                get: () => config.background_color || defaultConfig.background_color,
+                                set: (value) => {
+                                    config.background_color = value;
+                                    window.elementSdk.setConfig({ background_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.card_color || defaultConfig.card_color,
+                                set: (value) => {
+                                    config.card_color = value;
+                                    window.elementSdk.setConfig({ card_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.primary_color || defaultConfig.primary_color,
+                                set: (value) => {
+                                    config.primary_color = value;
+                                    window.elementSdk.setConfig({ primary_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.text_color || defaultConfig.text_color,
+                                set: (value) => {
+                                    config.text_color = value;
+                                    window.elementSdk.setConfig({ text_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.accent_color || defaultConfig.accent_color,
+                                set: (value) => {
+                                    config.accent_color = value;
+                                    window.elementSdk.setConfig({ accent_color: value });
+                                }
+                            }
+                        ],
+                        borderables: [],
+                        fontEditable: {
+                            get: () => config.font_family || defaultConfig.font_family,
+                            set: (value) => {
+                                config.font_family = value;
+                                window.elementSdk.setConfig({ font_family: value });
+                            }
+                        },
+                        fontSizeable: {
+                            get: () => config.font_size || defaultConfig.font_size,
+                            set: (value) => {
+                                config.font_size = value;
+                                window.elementSdk.setConfig({ font_size: value });
+                            }
+                        }
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["worksheet_title", config.worksheet_title || defaultConfig.worksheet_title],
+                        ["teacher_name", config.teacher_name || defaultConfig.teacher_name],
+                        ["class_info", config.class_info || defaultConfig.class_info],
+                        ["subject_name", config.subject_name || defaultConfig.subject_name],
+                        ["topic_name", config.topic_name || defaultConfig.topic_name]
+                    ])
+                });
+            }
+
+            await onConfigChange(defaultConfig);
+        }
+
+        initializeApp();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9ba875d14195b865',t:'MTc2Nzg0MTM5MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
+    
+  </body>
+  
+</html>
